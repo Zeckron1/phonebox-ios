@@ -37,6 +37,7 @@ struct PanelView: UIViewRepresentable {
         private let schemeHandler: PanelSchemeHandler
         private let proxyHandler: PanelProxyHandler
         private let nativeBridge: PanelNativeBridge
+        private let battery = PhoneBattery()
         private let pairedComputers: [PairedComputer]
         private let bridgeKey: String
         private var webView: WKWebView?
@@ -101,6 +102,10 @@ struct PanelView: UIViewRepresentable {
             webView.allowsLinkPreview = false
 
             self.webView = webView
+            // Android.battery() answers synchronously from the shim's state, so native code keeps it current.
+            battery.start { [weak webView] json in
+                webView?.evaluateJavaScript("if (window.__phoneboxBridgeState) window.__phoneboxBridgeState.battery = \(json);")
+            }
             usb.start()
             load(webView)
             return webView
@@ -116,6 +121,7 @@ struct PanelView: UIViewRepresentable {
         func shutdown() {
             if let resumeObserver { NotificationCenter.default.removeObserver(resumeObserver) }
             resumeObserver = nil
+            battery.stop()
             usb.stop()
             client.invalidate()
             webView?.stopLoading()
@@ -141,6 +147,7 @@ struct PanelView: UIViewRepresentable {
                 "pcs": paired,
                 "version": DeviceIdentity.appVersion,
                 "is24Hour": Self.is24HourClock,
+                "battery": PhoneBattery.snapshot(),
             ], options: [.sortedKeys]),
                let json = String(data: data, encoding: .utf8) {
                 state = json
