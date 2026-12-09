@@ -1,1 +1,68 @@
+name: ios-ipa
 
+# Gera um .ipa SEM assinatura do PhoneBox pra iPhone de verdade.
+# Depois a assinatura e a instalacao sao feitas no Windows com o Sideloadly.
+# Rodar manualmente: aba Actions > ios-ipa > Run workflow.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  device:
+    name: Build do .ipa (iPhone)
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versao do Xcode
+        run: xcodebuild -version
+
+      - name: Instalar o XcodeGen
+        run: brew install xcodegen
+
+      - name: Gerar o projeto do Xcode
+        working-directory: ios/PhoneBox
+        run: xcodegen generate
+
+      - name: Compilar pra iPhone (sem assinar)
+        working-directory: ios/PhoneBox
+        run: |
+          xcodebuild \
+            -project PhoneBox.xcodeproj \
+            -scheme PhoneBox \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Conferir o painel dentro do app
+        working-directory: ios/PhoneBox
+        run: |
+          set -eu
+          app="build/Build/Products/Release-iphoneos/PhoneBox.app"
+          test -f "$app/Info.plist"
+          test -f "$app/PanelShim.js"
+          test -f "$app/www/index.html"
+          test -f "$app/www/main.js"
+
+      - name: Empacotar o .ipa
+        working-directory: ios/PhoneBox
+        run: |
+          set -eu
+          rm -rf Payload PhoneBox.ipa
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/PhoneBox.app Payload/
+          zip -qry PhoneBox.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhoneBox-ipa
+          path: ios/PhoneBox/PhoneBox.ipa
