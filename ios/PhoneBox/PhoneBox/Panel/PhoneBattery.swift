@@ -23,9 +23,9 @@ final class PhoneBattery {
         return String(decoding: data, as: UTF8.self)
     }
 
-    /// Turns battery monitoring on (iOS reports no level without it) and calls `onChange` with the battery as JSON
-    /// whenever the level or the charging state changes, and when the app comes back to the front.
-    func start(onChange: @escaping (String) -> Void) {
+    /// Turns battery monitoring on (iOS reports no level without it) and calls `onChange` whenever the level or the
+    /// charging state changes, and when the app comes back to the front.
+    func start(onChange: @escaping () -> Void) {
         UIDevice.current.isBatteryMonitoringEnabled = true
         guard observers.isEmpty else { return }
         let names = [
@@ -34,7 +34,7 @@ final class PhoneBattery {
             UIApplication.willEnterForegroundNotification,
         ]
         observers = names.map { name in
-            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in onChange(Self.json()) }
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in onChange() }
         }
     }
 
