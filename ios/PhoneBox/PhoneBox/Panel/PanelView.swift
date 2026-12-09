@@ -80,9 +80,7 @@ struct PanelView: UIViewRepresentable {
 
             // Android.battery() answers synchronously from the shim's state, so native code keeps it current. Started
             // before the shim is built, which reads the first level.
-            battery.start { [weak self] json in
-                self?.webView?.evaluateJavaScript("window.__phoneboxBridgeState.battery = \(json);")
-            }
+            battery.start { [weak self] in self?.pushBattery() }
 
             let controller = configuration.userContentController
             let shim = Self.panelShim(bridgeKey: bridgeKey, computers: pairedComputers)
@@ -167,6 +165,18 @@ struct PanelView: UIViewRepresentable {
         private static func languagesJSON() -> String {
             let data = (try? JSONSerialization.data(withJSONObject: Locale.preferredLanguages)) ?? Data("[]".utf8)
             return String(data: data, encoding: .utf8) ?? "[]"
+        }
+
+        private func pushBattery() {
+            webView?.evaluateJavaScript(
+                "if (window.__phoneboxBridgeState) window.__phoneboxBridgeState.battery = \(PhoneBattery.json());"
+            )
+        }
+
+        // A reload (the agent's "reload" event) runs the document-start shim again, with the level from when the
+        // panel was built: bring each new document up to date.
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            pushBattery()
         }
 
         func webView(
