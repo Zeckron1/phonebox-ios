@@ -37,6 +37,8 @@ struct PanelView: UIViewRepresentable {
         private let schemeHandler: PanelSchemeHandler
         private let proxyHandler: PanelProxyHandler
         private let nativeBridge: PanelNativeBridge
+        /// Who holds the screen's brightness for this panel (see ScreenBrightness).
+        private let brightnessOwner: NSObject
         private let battery = PhoneBattery()
         private let pairedComputers: [PairedComputer]
         private let bridgeKey: String
@@ -59,7 +61,14 @@ struct PanelView: UIViewRepresentable {
             self.schemeHandler = PanelSchemeHandler(client: client)
             self.proxyHandler = PanelProxyHandler(client: client, bridgeKey: key)
             self.pairedComputers = [computer] + others
-            self.nativeBridge = PanelNativeBridge(bridgeKey: key, computers: [computer] + others, onSelect: onSelect)
+            let brightnessOwner = NSObject()
+            self.brightnessOwner = brightnessOwner
+            self.nativeBridge = PanelNativeBridge(
+                bridgeKey: key,
+                computers: [computer] + others,
+                onSelect: onSelect,
+                onBrightness: { ScreenBrightness.shared.set($0, for: brightnessOwner) }
+            )
             self.bridgeKey = key
             super.init()
             // iOS suspends the app in the background: failures before and after that are not one outage
@@ -122,6 +131,7 @@ struct PanelView: UIViewRepresentable {
             if let resumeObserver { NotificationCenter.default.removeObserver(resumeObserver) }
             resumeObserver = nil
             battery.stop()
+            ScreenBrightness.shared.release(for: brightnessOwner)
             usb.stop()
             client.invalidate()
             webView?.stopLoading()

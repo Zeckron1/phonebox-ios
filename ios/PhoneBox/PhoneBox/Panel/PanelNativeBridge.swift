@@ -8,15 +8,18 @@ final class PanelNativeBridge: NSObject, WKScriptMessageHandlerWithReply {
     private let bridgeKey: String
     private let computerIDs: Set<String>
     private let onSelect: @MainActor (String) -> Void
+    private let onBrightness: @MainActor (Double) -> Void
 
     init(
         bridgeKey: String,
         computers: [PairedComputer],
-        onSelect: @escaping @MainActor (String) -> Void
+        onSelect: @escaping @MainActor (String) -> Void,
+        onBrightness: @escaping @MainActor (Double) -> Void
     ) {
         self.bridgeKey = bridgeKey
         self.computerIDs = Set(computers.map(\.id))
         self.onSelect = onSelect
+        self.onBrightness = onBrightness
         super.init()
     }
 
@@ -27,17 +30,29 @@ final class PanelNativeBridge: NSObject, WKScriptMessageHandlerWithReply {
     ) {
         guard message.frameInfo.isMainFrame,
               let body = message.body as? [String: Any],
-              body["key"] as? String == bridgeKey,
-              body["method"] as? String == "selectPc",
-              let id = body["id"] as? String,
-              computerIDs.contains(id) else {
+              body["key"] as? String == bridgeKey else {
             replyHandler(["ok": false], nil)
             return
         }
 
-        DispatchQueue.main.async { [onSelect] in
-            onSelect(id)
-            replyHandler(["ok": true], nil)
+        switch body["method"] as? String {
+        case "selectPc":
+            guard let id = body["id"] as? String, computerIDs.contains(id) else { break }
+            DispatchQueue.main.async { [onSelect] in
+                onSelect(id)
+                replyHandler(["ok": true], nil)
+            }
+            return
+        case "setBrightness":
+            guard let value = (body["value"] as? NSNumber)?.doubleValue, value.isFinite else { break }
+            DispatchQueue.main.async { [onBrightness] in
+                onBrightness(value)
+                replyHandler(["ok": true], nil)
+            }
+            return
+        default:
+            break
         }
+        replyHandler(["ok": false], nil)
     }
 }
