@@ -123,6 +123,10 @@
       battery: function (key) {
         return bridgeAllowed(key) && bridgeState.battery ? JSON.stringify(bridgeState.battery) : '{}';
       },
+      // 0..1 dims or lights the screen; a negative value gives it back to the user's level (ScreenBrightness.swift).
+      setBrightness: function (key, value) {
+        if (bridgeAllowed(key) && typeof value === 'number' && isFinite(value)) nativeMessage('setBrightness', { value: value });
+      },
       version: function (key) { return bridgeAllowed(key) ? String(bridgeState.version || '') : ''; },
       is24Hour: function (key) { return bridgeAllowed(key) ? bridgeState.is24Hour === true : true; }
     };
