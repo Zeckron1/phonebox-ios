@@ -6,6 +6,15 @@ name: ios-ipa
 
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "Tipo de Mac (se a fila de um travar, tenta o outro)"
+        type: choice
+        default: macos-15-intel
+        options:
+          - macos-15-intel
+          - macos-15
+          - macos-14
 
 permissions:
   contents: read
@@ -13,7 +22,7 @@ permissions:
 jobs:
   device:
     name: Build do .ipa (iPhone)
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
