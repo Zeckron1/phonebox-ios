@@ -78,6 +78,12 @@ struct PanelView: UIViewRepresentable {
             configuration.mediaTypesRequiringUserActionForPlayback = []
             configuration.defaultWebpagePreferences.allowsContentJavaScript = true
 
+            // Android.battery() answers synchronously from the shim's state, so native code keeps it current. Started
+            // before the shim is built, which reads the first level.
+            battery.start { [weak self] json in
+                self?.webView?.evaluateJavaScript("window.__phoneboxBridgeState.battery = \(json);")
+            }
+
             let controller = configuration.userContentController
             let shim = Self.panelShim(bridgeKey: bridgeKey, computers: pairedComputers)
             controller.addUserScript(WKUserScript(source: shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -102,10 +108,6 @@ struct PanelView: UIViewRepresentable {
             webView.allowsLinkPreview = false
 
             self.webView = webView
-            // Android.battery() answers synchronously from the shim's state, so native code keeps it current.
-            battery.start { [weak webView] json in
-                webView?.evaluateJavaScript("if (window.__phoneboxBridgeState) window.__phoneboxBridgeState.battery = \(json);")
-            }
             usb.start()
             load(webView)
             return webView
